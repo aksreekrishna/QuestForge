@@ -1,3 +1,6 @@
+# QuestForge
+LLM-powered quest designer and gameplay-code assistant (FastAPI, React, Postgres) with tests, evals and CI/CD.
+
 # QuestForge: AI quest designer and gameplay-code assistant
 
 QuestForge helps game developers design a quest and turn it into working code. You describe a theme; it drafts a quest with objectives, branches and rewards as **validated structured data**; you edit it; then it writes a state machine for your engine (Unity C#, Godot GDScript, Unreal C++ or JavaScript). A streaming code assistant answers gameplay-programming questions.
@@ -97,6 +100,5 @@ Version 1.0.0. Verified by running it: the backend and frontend test suites (inc
 
 No license file is included: choose one before publishing. Report security issues as described in [SECURITY.md](SECURITY.md).
 =======
-# QuestForge
-LLM-powered quest designer and gameplay-code assistant (FastAPI, React, Postgres) with tests, evals and CI/CD.
+
 
