@@ -96,3 +96,7 @@ Start with [docs/README.md](docs/README.md). Most useful: [API reference](docs/1
 Version 1.0.0. Verified by running it: the backend and frontend test suites (including on a real PostgreSQL), migrations, backups and restore, the smoke test against a live server, dependency audits and the production UI build. **Not yet verified** because the build environment had no Docker, GitHub or API key: the container image and compose stack, the CI and deploy workflows (including the browser tests), the Render blueprint, and any live-model quality numbers. The exact list and how to check each item is in [docs/13-open-items.md](docs/13-open-items.md).
 
 No license file is included: choose one before publishing. Report security issues as described in [SECURITY.md](SECURITY.md).
+=======
+# QuestForge
+LLM-powered quest designer and gameplay-code assistant (FastAPI, React, Postgres) with tests, evals and CI/CD.
+
