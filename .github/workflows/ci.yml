@@ -84,5 +84,5 @@ jobs:
         run: |
           docker run -d --name qf -p 8000:8000 -e QF_AUTO_MIGRATE=1 -e QF_COOKIE_SECURE=0 -e QF_DB=/data/qf.db questforge:ci
           python scripts/smoke.py http://localhost:8000 --expect-release "${{ github.sha }}" --full --wait 90 || (docker logs qf; exit 1)
-      - uses: aquasecurity/trivy-action@0.28.0
+      - uses: aquasecurity/trivy-action@v0.36.0
         with: {image-ref: "questforge:ci", severity: "CRITICAL,HIGH", ignore-unfixed: true, exit-code: "1"}
