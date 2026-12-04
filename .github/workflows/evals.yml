@@ -1,0 +1,33 @@
+name: LLM evals
+# Costs real money (about 40 model calls per run). Runs by hand, weekly, and on pull requests that change prompts.
+on:
+  workflow_dispatch:
+    inputs:
+      prompt_version: {description: "Prompt version (app/prompts/quest.<v>.md)", default: v1, type: string}
+  schedule:
+    - cron: "0 6 * * 1"
+  pull_request:
+    paths: ["app/prompts/**", "evals/**"]
+permissions:
+  contents: read
+
+jobs:
+  live-eval:
+    # Fork pull requests do not get secrets, and must not spend ours.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip, cache-dependency-path: "requirements*.txt"}
+      - run: pip install -r requirements.txt
+      - name: Run the live eval
+        run: python -m evals.run --provider live --strategy tool_use --prompt-version "${PROMPT_VERSION:-v1}" --out eval-out
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PROMPT_VERSION: ${{ inputs.prompt_version }}
+      - name: Compare with the baseline (fails the job on a regression)
+        run: python -m evals.compare eval-out/*.json --check evals/baseline.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: eval-results, path: eval-out, retention-days: 90}

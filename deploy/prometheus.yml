@@ -1,0 +1,11 @@
+# Scrapes the app's /metrics. Create the token file first:  printf '%s' "$QF_METRICS_TOKEN" > deploy/metrics_token
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: questforge
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/metrics_token
+    static_configs:
+      - targets: ["app:8000"]

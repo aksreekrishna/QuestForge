@@ -1,0 +1,72 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuestForge</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#dfe9e3;--ink:#12302b;--pine:#1d4a42;--mag:#d63a74;--brass:#b3862f;--paper:#f3f7f4;--line:#a9bdb3}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1f1c;--ink:#dfece6;--pine:#9fc7bb;--paper:#142925;--line:#2e4a43}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Bricolage Grotesque',system-ui,sans-serif;min-height:100vh}
+.wrap{display:grid;grid-template-columns:minmax(260px,320px) 1fr;gap:0;min-height:100vh}
+aside{border-right:2px solid var(--ink);padding:28px 22px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:2.6rem;line-height:.95;margin:0;font-weight:800;letter-spacing:-.03em}
+h1 b{color:var(--mag);font-weight:800}
+label{font-size:.85rem;color:var(--pine)}
+input,select,textarea{width:100%;font:inherit;padding:10px 12px;border:2px solid var(--ink);background:var(--paper);color:var(--ink);border-radius:10px 2px 10px 2px}
+button{font:600 1rem 'Bricolage Grotesque';padding:11px 16px;border:2px solid var(--ink);background:var(--mag);color:#fff;border-radius:10px 2px 10px 2px;cursor:pointer;box-shadow:3px 3px 0 var(--ink);transition:transform .1s,box-shadow .1s}
+button:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+main{display:grid;grid-template-rows:1fr auto;height:100vh}
+#log{overflow:auto;padding:28px;display:flex;flex-direction:column;gap:16px}
+.m{max-width:72ch;padding:14px 16px;border:2px solid var(--ink);background:var(--paper);white-space:pre-wrap}
+.u{align-self:flex-end;background:var(--ink);color:var(--bg)}
+pre{font:400 .88rem/1.5 'JetBrains Mono',monospace;background:var(--ink);color:#e8f3ee;padding:12px;overflow:auto;border-left:6px solid var(--mag);margin:8px 0}
+form{display:flex;gap:10px;padding:16px 28px;border-top:2px solid var(--ink)}
+.quest{border:2px solid var(--ink);background:var(--paper);padding:14px;box-shadow:5px 5px 0 var(--brass)}
+.quest h3{margin:0 0 4px;font-size:1.3rem}.quest ul{padding-left:18px;margin:6px 0}
+.tag{display:inline-block;font:600 .75rem 'JetBrains Mono';border:1.5px solid var(--pine);padding:1px 6px;margin-right:4px}
+#saved button{display:block;width:100%;text-align:left;margin-bottom:6px;background:var(--paper);color:var(--ink);box-shadow:none;padding:6px 10px;font-size:.9rem}.copy{float:right;font-size:.75rem;padding:2px 8px;box-shadow:none}.empty{color:var(--pine);margin:auto}
+@media(max-width:760px){.wrap{grid-template-columns:1fr}aside{border-right:0;border-bottom:2px solid var(--ink)}main{height:80vh}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><div class="wrap">
+<aside><h1>Quest<b>Forge</b></h1><p>Ask for gameplay code, or forge a quest you can drop into your engine.</p>
+<label for="theme">Quest theme</label><input id="theme" value="smugglers in a drowned city">
+<label for="lvl">Player level</label><input id="lvl" type="number" min="1" max="60" value="12">
+<label for="tone">Tone</label><select id="tone"><option>mysterious</option><option>grim</option><option>comic</option><option>heroic</option></select>
+<label for="eng">Engine</label><select id="eng"><option>Unity C#</option><option>Godot GDScript</option><option>Unreal C++</option><option>JavaScript</option></select>
+<button id="forge" type="button">Forge quest</button><div id="status" role="status" aria-live="polite"></div><label>Saved quests</label><div id="saved"></div></aside>
+<main><div id="log"><p class="empty">Try: “Unity C# coyote-time jump with a 0.1s grace window.”</p></div>
+<form id="f"><textarea id="q" rows="2" aria-label="Your question" placeholder="Describe the mechanic and the engine"></textarea><button>Send</button></form></main></div>
+<script>
+const $=s=>document.querySelector(s),log=$('#log'),hist=[];
+const esc=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const render=t=>'<span>'+esc(t).replace(/```(\w*)\n([\s\S]*?)(```|$)/g,'</span><pre>$2</pre><span>')+'</span>';
+function add(cls,html){const d=document.createElement('div');d.className='m '+cls;d.innerHTML=html;log.querySelector('.empty')?.remove();log.append(d);log.scrollTop=1e9;return d}
+async function stream(url,body,out){let acc='';
+ try{const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r.ok){out.textContent=(await r.json()).error?.message||'Request failed';return acc}
+  const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+  for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});
+   const parts=buf.split('\n\n');buf=parts.pop();
+   for(const p of parts){const ev=p.match(/event: (\w+)/)?.[1],d=JSON.parse(p.match(/data: (.*)/)?.[1]||'""');
+    if(ev==='token'){acc+=d;out.innerHTML=render(acc);log.scrollTop=1e9}
+    if(ev==='error')out.textContent='Request failed: '+d+'. Check your API key and try again.'}}}
+ catch(e){out.textContent='Could not reach the server. Is uvicorn running?'}
+ out.querySelectorAll('pre').forEach(p=>{const b=document.createElement('button');b.className='copy';b.textContent='Copy';b.onclick=()=>{navigator.clipboard.writeText(p.textContent);b.textContent='Copied'};p.prepend(b)});return acc}
+$('#f').onsubmit=async e=>{e.preventDefault();const q=$('#q').value.trim();if(!q)return;$('#q').value='';
+ hist.push({role:'user',content:q});add('u',esc(q));const out=add('a','…');
+ hist.push({role:'assistant',content:await stream('/api/v1/chat',{messages:hist,engine:$('#eng').value},out)})};
+$('#q').onkeydown=e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))$('#f').requestSubmit()};
+function showQuest(id,q){const d=add('',`<div class="quest"><h3>${esc(q.title)}</h3><i>${esc(q.hook)}</i><p><span class="tag">difficulty ${q.difficulty}/5</span>${q.rewards.map(x=>`<span class="tag">${esc(x)}</span>`).join('')}</p>
+ <ul>${q.objectives.map(o=>`<li><span class="tag">${o.type}</span>${esc(o.text)}</li>`).join('')}</ul><b>Branches</b><ul>${q.branches.map(b=>`<li>If ${esc(b.if)}, then ${esc(b.then)}</li>`).join('')}</ul>
+ <button class="gen">Generate ${esc($('#eng').value)} code</button></div>`);
+ d.querySelector('.gen').onclick=async()=>{const o=add('a','…');await stream(`/api/v1/quests/${id}/code?engine=${encodeURIComponent($('#eng').value)}`,{},o)}}
+async function refresh(){const l=await (await fetch('/api/v1/quests')).json();$('#saved').innerHTML='';
+ l.items.forEach(x=>{const b=document.createElement('button');b.textContent=`${x.title} (lv ${x.level})`;b.onclick=async()=>{const j=await (await fetch('/api/v1/quests/'+x.id)).json();showQuest(x.id,j.quest)};$('#saved').append(b)})}
+$('#forge').onclick=async()=>{$('#status').textContent='Forging…';
+ const r=await fetch('/api/v1/quests',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({theme:$('#theme').value,level:+$('#lvl').value,tone:$('#tone').value})});
+ if(r.status===429){$('#status').textContent='Rate limit reached. Wait a minute and retry.';return}
+ const j=await r.json();$('#status').textContent=j.mode==='demo'?'Demo mode: set ANTHROPIC_API_KEY for live quests.':'';
+ if(!j.quest)return add('a','Quest generation failed: '+esc(j.error?.details?.[0]?.message||j.error?.message||'unknown')+'. Try a shorter theme.');
+ showQuest(j.id,j.quest);refresh()};
+refresh();
+</script></body></html>

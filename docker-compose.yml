@@ -1,0 +1,61 @@
+# Local or single-host stack: docker compose up --build
+# Needs a .env file (copy .env.example) with at least POSTGRES_PASSWORD (letters and digits only, it goes into a URL).
+# Optional parts: --profile scale (Redis rate limiting), --profile monitoring (Prometheus on :9090).
+name: questforge
+
+x-db-env: &db-env
+  QF_DATABASE_URL: postgresql://questforge:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/questforge
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: questforge
+      POSTGRES_USER: questforge
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U questforge -d questforge"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  migrate:  # one-shot release step: apply migrations, then exit
+    build: .
+    command: ["python", "-m", "scripts.migrate"]
+    environment: *db-env
+    depends_on:
+      db: {condition: service_healthy}
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      args: {GIT_SHA: "${GIT_SHA:-dev}"}
+    env_file: .env
+    environment:
+      <<: *db-env
+      QF_AUTO_MIGRATE: "0"
+      QF_COOKIE_SECURE: "${QF_COOKIE_SECURE:-0}"  # 0 lets plain http://localhost keep the login cookie; use 1 behind HTTPS
+    ports: ["8000:8000"]
+    depends_on:
+      db: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+    restart: unless-stopped
+
+  redis:
+    image: redis:7
+    profiles: [scale]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:latest
+    profiles: [monitoring]
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/metrics_token:/etc/prometheus/metrics_token:ro
+    ports: ["9090:9090"]
+
+volumes:
+  pgdata: {}

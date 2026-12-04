@@ -1,0 +1,2 @@
+{"schema_valid": 0.95, "objectives_ok": 0.9, "difficulty_ok": 0.85, "branches_ok": 0.9, "no_markup": 1.0,
+ "all_pass": 0.8, "rejected_correctly": 1.0, "duplicate_title_rate": 0.1, "latency_p95_s": 30.0, "call_errors": 0}

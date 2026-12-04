@@ -1,0 +1,56 @@
+name: Deploy
+# staging: automatically after CI passes on main.  production: when you push a tag like v1.2.0 (the
+# `production` GitHub Environment should require a reviewer) or run this workflow by hand with a ref.
+on:
+  workflow_run: {workflows: [CI], types: [completed], branches: [main]}
+  push: {tags: ["v*"]}
+  workflow_dispatch:
+    inputs:
+      environment: {description: "staging or production", required: true, default: staging, type: choice, options: [staging, production]}
+      ref: {description: "Commit SHA to deploy (use an older one to roll back)", required: true, type: string}
+permissions:
+  contents: read
+concurrency:
+  group: deploy-${{ github.event_name }}-${{ inputs.environment || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    if: >-
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+      (github.event_name == 'workflow_dispatch' && inputs.environment == 'staging')
+    runs-on: ubuntu-latest
+    environment: staging
+    env:
+      SHA: ${{ inputs.ref || github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: "${{ env.SHA }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Trigger the deploy
+        run: curl --fail --silent --show-error -X POST "${RENDER_HOOK}&ref=${SHA}"
+        env: {RENDER_HOOK: "${{ secrets.RENDER_STAGING_HOOK }}"}
+      - name: Wait for the new build and smoke test it
+        run: python scripts/smoke.py "${STAGING_URL}" --expect-release "${SHA}" --full --wait 600
+        env: {STAGING_URL: "${{ vars.STAGING_URL }}"}
+
+  production:
+    if: >-
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'workflow_dispatch' && inputs.environment == 'production')
+    runs-on: ubuntu-latest
+    environment: production   # configure required reviewers on this environment in GitHub
+    env:
+      SHA: ${{ inputs.ref || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: "${{ env.SHA }}"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Trigger the deploy
+        run: curl --fail --silent --show-error -X POST "${RENDER_HOOK}&ref=${SHA}"
+        env: {RENDER_HOOK: "${{ secrets.RENDER_PRODUCTION_HOOK }}"}
+      - name: Smoke test production (read-only checks)
+        run: python scripts/smoke.py "${PRODUCTION_URL}" --expect-release "${SHA}" --wait 600
+        env: {PRODUCTION_URL: "${{ vars.PRODUCTION_URL }}"}

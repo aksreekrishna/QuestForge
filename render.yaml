@@ -1,0 +1,49 @@
+# Render Blueprint: production and staging, each with its own Postgres. autoDeploy is OFF on purpose:
+# GitHub Actions deploys only after CI passes (see .github/workflows/deploy.yml). Delete the staging
+# blocks if you do not want a second environment. Plans cost money; check Render's pricing before applying.
+databases:
+  - name: questforge-db
+    plan: basic-256mb
+  - name: questforge-staging-db
+    plan: basic-256mb
+
+services:
+  - type: web
+    name: questforge
+    runtime: docker
+    plan: starter
+    autoDeploy: false
+    healthCheckPath: /api/ready
+    preDeployCommand: python -m scripts.migrate
+    envVars: &common
+      - {key: QF_ENV, value: production}
+      - {key: QF_AUTO_MIGRATE, value: "0"}
+      - {key: QF_COOKIE_SECURE, value: "1"}
+      - {key: QF_TRUST_PROXY, value: "1"}
+      - {key: FORWARDED_ALLOW_IPS, value: "*"}   # the container is only reachable through Render's proxy
+      - {key: QF_LOG_FORMAT, value: json}
+      - {key: QF_DATABASE_URL, fromDatabase: {name: questforge-db, property: connectionString}}
+      - {key: QF_METRICS_TOKEN, generateValue: true}
+      - {key: ANTHROPIC_API_KEY, sync: false}      # set in the dashboard, never in git
+      - {key: QF_ADMIN_EMAILS, sync: false}
+      - {key: QF_SENTRY_DSN, sync: false}
+
+  - type: web
+    name: questforge-staging
+    runtime: docker
+    plan: starter
+    autoDeploy: false
+    healthCheckPath: /api/ready
+    preDeployCommand: python -m scripts.migrate
+    envVars:
+      - {key: QF_ENV, value: staging}
+      - {key: QF_AUTO_MIGRATE, value: "0"}
+      - {key: QF_COOKIE_SECURE, value: "1"}
+      - {key: QF_TRUST_PROXY, value: "1"}
+      - {key: FORWARDED_ALLOW_IPS, value: "*"}
+      - {key: QF_LOG_FORMAT, value: json}
+      - {key: QF_DAILY_LLM_CALLS, value: "50"}      # staging should not run up a bill
+      - {key: QF_DATABASE_URL, fromDatabase: {name: questforge-staging-db, property: connectionString}}
+      - {key: QF_METRICS_TOKEN, generateValue: true}
+      - {key: ANTHROPIC_API_KEY, sync: false}
+      - {key: QF_ADMIN_EMAILS, sync: false}

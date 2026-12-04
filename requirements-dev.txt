@@ -1,0 +1,11 @@
+pytest
+pytest-cov
+hypothesis
+httpx
+ruff
+mypy
+pre-commit
+pip-audit
+pgserver==0.1.4
+pyyaml
+types-PyYAML
