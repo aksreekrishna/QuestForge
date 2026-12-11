@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # ---- stage 1: build the React UI ----
-FROM node:22-slim AS ui
+FROM node:25-slim AS ui
 WORKDIR /ui
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --no-audit --no-fund
